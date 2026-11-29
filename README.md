@@ -5,7 +5,7 @@
 -->
 
 <p align="center">
-  <img src="assets/hero.svg" width="100%" alt="8-bit title screen: Pranjay Rathore, AI filmmaker and creative developer, Bhopal to Bangalore. A pixel character on a rooftop says: Hi, I'm Awer! Films + code. Press start.">
+  <img src="assets/hero.svg" width="100%" alt="8-bit title screen: Pranjay Rathore, AI filmmaker and creative developer, Bhopal to Bangalore. A pixel character on a rooftop says: Hi, I'm Awer! Films + code. Press start (or hire me).">
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/stats.svg" width="100%" alt="Player stats: level and XP from my GitHub contributions, days active, streaks, public repos, stars, and a skill tree of my most used languages. Re-rendered daily.">
+  <img src="assets/stats.svg" width="100%" alt="Player stats (may be exaggerated): level 9001, class vibe coder, chai drank 9001, prompts sent 99999+, plus my real public repos, commits and best streak. Skill tree: Claude Code 91.5%, prompting 4.7%, chai breaks 3.1%, typing code 0.7%. Re-rendered daily.">
 </p>
 
 <p align="center">

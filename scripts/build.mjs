@@ -290,19 +290,19 @@ ${character}
 ${bubble}
 ${text('1UP', 32, 24, U, PAL.r)}${text('AWER', 32 + textWidth('1UP ', U), 24, U, PAL.w)}
 ${text('HI-SCORE', 520, 24, U, PAL.y)}${text('350MS', 520 + textWidth('HI-SCORE ', U), 24, U, PAL.w)}
-${text('CREDIT 01', W - 32, 24, U, PAL.g, { anchor: 'end' })}
+${text('CHAI ×99', W - 32, 24, U, PAL.g, { anchor: 'end' })}
 <g class="drop1">${twoTone('PRANJAY', 64, 104, 16, PAL.y, PAL.a)}</g>
 <g class="drop2">${twoTone('RATHORE', 64, 232, 16, PAL.c, PAL.b)}</g>
 ${text('AI FILMMAKER · CREATIVE DEVELOPER', 64, 368, U, PAL.w)}
 ${text('BHOPAL > BANGALORE', 64, 404, U, PAL.g)}
-<g class="blink">${text('▶ PRESS START', 64, 448, U, PAL.y)}</g>`,
+<g class="blink">${text('▶ PRESS START (OR HIRE ME)', 64, 448, U, PAL.y)}</g>`,
   )}`;
 
   return svgDoc({
     w: W,
     h: H,
     title: 'Pranjay Rathore: title screen',
-    desc: "8-bit title screen at dusk. Pranjay Rathore, AI filmmaker and creative developer, Bhopal to Bangalore. A pixel character on a rooftop says: Hi, I'm Awer! Films + code. Press start.",
+    desc: "8-bit title screen at dusk. Pranjay Rathore, AI filmmaker and creative developer, Bhopal to Bangalore. A pixel character on a rooftop says: Hi, I'm Awer! Films + code. Press start (or hire me).",
     defs: ditherDefs([
       [PAL.n, PAL.z],
       [PAL.z, PAL.Z],
@@ -349,13 +349,13 @@ ${text(label, 6 * U + 12 * U + 4 * U, (H - 7 * U) / 2 - U + dy, U, ink)}`;
 
 const TOOLS = [
   { key: 'typescript', name: 'TYPESCRIPT', note: 'MAIN WEAPON. TYPES EVERYTHING.' },
-  { key: 'javascript', name: 'JAVASCRIPT', note: 'THE OLD RELIABLE.' },
+  { key: 'javascript', name: 'JAVASCRIPT', note: 'THE OLD RELIABLE. MOSTLY.' },
   { key: 'react', name: 'REACT', note: 'BUILDS UIS FROM TINY BLOCKS.' },
   { key: 'nextdotjs', name: 'NEXT.JS', note: 'SHIPS SITES AT LIGHT SPEED.' },
   { key: 'nodedotjs', name: 'NODE.JS', note: 'POWERS THE KAVACH SERVER.' },
   { key: 'tailwindcss', name: 'TAILWIND', note: 'STYLE WITHOUT LEAVING HTML.' },
   { key: 'html5', name: 'HTML', note: 'THE BONES OF EVERY PAGE.' },
-  { key: 'css', name: 'CSS', note: 'MAKES THE BONES LOOK GOOD.' },
+  { key: 'css', name: 'CSS', note: 'STILL CANNOT CENTER A DIV.' },
   { key: 'python', name: 'PYTHON', note: 'SCRIPTS FOR AI MEDIA TOOLS.' },
   { key: 'kotlin', name: 'KOTLIN', note: 'WRITES THE KAVACH ANDROID APP.' },
   { key: 'android', name: 'ANDROID', note: 'DEVICE OWNER POWERS UNLOCKED.' },
@@ -369,11 +369,11 @@ const TOOLS = [
   { key: 'pm2', name: 'PM2', note: 'KEEPS THE SERVER ALIVE.' },
   { key: 'aws', name: 'AWS', note: 'WHERE KAVACH LIVES.' },
   { key: 'vercel', name: 'VERCEL', note: 'ONE PUSH AND THE SITE IS LIVE.' },
-  { key: 'git', name: 'GIT', note: 'SAVE POINTS FOR CODE.' },
+  { key: 'git', name: 'GIT', note: 'SAVE POINTS. MOSTLY USED AT 3AM.' },
   { key: 'githubactions', name: 'GH ACTIONS', note: 'REDRAWS THIS PAGE EVERY DAY.' },
-  { key: 'davinciresolve', name: 'DAVINCI RESOLVE', note: 'COLOUR GRADE +10.' },
+  { key: 'davinciresolve', name: 'DAVINCI RESOLVE', note: 'COLOUR GRADE +10. RENDER TIME +99.' },
   { key: 'higgsfield', name: 'HIGGSFIELD', note: 'SUMMONS AI CAMERAS.' },
-  { key: 'claude', name: 'CLAUDE', note: 'PARTY MEMBER. PAIR PROGRAMMER.' },
+  { key: 'claude', name: 'CLAUDE', note: 'PARTY MEMBER. DOES 91.5% OF THE WORK.' },
   { key: 'googlegemini', name: 'GEMINI', note: 'SEES IMAGES AND VIDEO.' },
 ];
 
@@ -514,18 +514,7 @@ async function gh(path) {
 
 async function fetchStats() {
   const user = await gh(`/users/${USER}`);
-  const repos = (await gh(`/users/${USER}/repos?per_page=100&type=owner`)).filter((repo) => !repo.fork);
-  const bytes = new Map();
-  for (const repo of repos) {
-    if (repo.name === USER) continue; // the profile repo's own build script would skew the mix
-    const langs = await gh(`/repos/${USER}/${repo.name}/languages`);
-    for (const [lang, n] of Object.entries(langs)) bytes.set(lang, (bytes.get(lang) ?? 0) + n);
-  }
-  return {
-    repos: user.public_repos,
-    stars: repos.reduce((sum, repo) => sum + repo.stargazers_count, 0),
-    langs: [...bytes].sort((a, b) => b[1] - a[1]),
-  };
+  return { repos: user.public_repos };
 }
 
 function streaks(days) {
@@ -544,17 +533,21 @@ function streaks(days) {
 
 // ------------------------------------------------------------------ player stats
 
-const XP_PER_LEVEL = 50;
+// The skill tree is a joke on purpose: shares of effort, measured by vibes.
+const SKILLS = [
+  ['CLAUDE CODE', 91.5],
+  ['PROMPTING', 4.7],
+  ['CHAI BREAKS', 3.1],
+  ['TYPING CODE', 0.7],
+];
 
 // Player stats live on a handheld console: grey plastic shell, green 4-shade LCD, power LED.
-function buildStats(stats, days, now = new Date()) {
+function buildStats(stats, days) {
   const W = 1280;
   const H = 712;
   const total = days.reduce((s, d) => s + d.count, 0);
   const active = days.filter((d) => d.count > 0).length;
-  const { longest, current } = streaks(days);
-  const level = Math.floor(total / XP_PER_LEVEL) + 1;
-  const xp = total % XP_PER_LEVEL;
+  const { longest } = streaks(days);
   const L1 = PAL['1'];
   const L2 = PAL['2'];
   const L3 = PAL['3'];
@@ -568,28 +561,28 @@ function buildStats(stats, days, now = new Date()) {
 <rect x="${A.x + 24}" y="${A.y + 248}" width="${A.w - 48}" height="56" fill="${L2}"/>
 ${sprite(toLCD(PLAYER.thumbs), A.x + (A.w - 24 * 8) / 2, A.y + 48, 8)}
 ${fitText('AWER', A.x + A.w / 2, A.y + 320, 8, L1, A.w - 48, { anchor: 'middle', shadow: L3 })}
-${fitText('FILM + CODE', A.x + A.w / 2, A.y + 388, U, L2, A.w - 48, { anchor: 'middle' })}
+${fitText('VIBE CODER', A.x + A.w / 2, A.y + 388, U, L2, A.w - 48, { anchor: 'middle' })}
 ${[0, 1, 2].map((k) => sprite(toLCD(HEART), A.x + A.w / 2 - 52 + k * 36, A.y + 424, U)).join('')}`;
 
-  // Panel B: level, XP bar, stat lines
+  // Panel B: a maxed-out level, a full XP bar, and stat lines that are mostly jokes. The last
+  // three are real and re-render daily: public repos (side quests), commits, best streak.
   const B = { x: 432, y: 136, w: 384, h: 456 };
   const cells = 20;
-  const filled = Math.round((xp / XP_PER_LEVEL) * cells);
   const cellW = (B.w - 48 - (cells - 1) * U) / cells;
   let bar = '';
   for (let k = 0; k < cells; k++) {
     const cx = B.x + 24 + k * (cellW + U);
     bar += `<rect x="${cx}" y="${B.y + 96}" width="${cellW}" height="24" fill="${L3}"/>`;
-    if (k < filled) bar += `<rect class="pop" style="animation-delay:${(0.3 + k * 0.08).toFixed(2)}s" x="${cx}" y="${B.y + 96}" width="${cellW}" height="24" fill="${L1}"/>`;
+    bar += `<rect class="pop" style="animation-delay:${(0.3 + k * 0.05).toFixed(2)}s" x="${cx}" y="${B.y + 96}" width="${cellW}" height="24" fill="${L1}"/>`;
   }
   const lines = [
-    ['TOTAL XP', String(total)],
-    ['DAYS ON SET', String(active)],
+    ['PROMPTS', '99999+'],
+    ['CHAI DRANK', '9001'],
+    ['BUGS SHIPPED', '0*'],
+    ['SLEEP', '4H'],
+    ['SIDE QUESTS', String(stats.repos)],
+    ['REAL COMMITS', String(total)],
     ['BEST STREAK', `${longest}D`],
-    ['NOW STREAK', `${current}D`],
-    ['PUBLIC REPOS', String(stats.repos)],
-    ['STARS', String(stats.stars)],
-    ['LANGUAGES', String(stats.langs.length)],
   ];
   let statLines = '';
   lines.forEach(([label, value], k) => {
@@ -598,34 +591,31 @@ ${[0, 1, 2].map((k) => sprite(toLCD(HEART), A.x + A.w / 2 - 52 + k * 36, A.y + 4
     statLines += `${fitText(label, B.x + 24, ly, U, L2, labelMax)}${text(value, B.x + B.w - 24, ly, U, L1, { anchor: 'end' })}`;
   });
   const statsPanel = `${lcdPanel(B.x, B.y, B.w, B.h)}
-${fitText(`LV ${String(level).padStart(2, '0')}`, B.x + 24, B.y + 24, 8, L1, B.w - 48, { shadow: L3 })}
-${text(`NEXT LV IN ${XP_PER_LEVEL - xp} XP`, B.x + 24, B.y + 136, U, L2)}
+${fitText('LV 9001', B.x + 24, B.y + 24, 8, L1, B.w - 48, { shadow: L3 })}
+${fitText('NEXT LV: NEVER', B.x + 24, B.y + 136, U, L2, B.w - 48)}
 ${bar}
 ${statLines}`;
 
-  // Panel C: skill tree (language mix)
+  // Panel C: skill tree. Honest, in its own way.
   const C = { x: 840, y: 136, w: 384, h: 456 };
-  const sum = stats.langs.reduce((s, [, n]) => s + n, 0);
-  const top = stats.langs.slice(0, 5);
-  const rest = stats.langs.slice(5).reduce((s, [, n]) => s + n, 0);
-  if (rest > 0) top.push(['Other', rest]);
   let tree = '';
-  top.forEach(([lang, n], k) => {
-    const share = sum ? n / sum : 0;
-    const ty = C.y + 88 + k * 60;
-    const segs = 16;
-    const on = Math.max(1, Math.round(share * segs));
-    const segW = (C.w - 48 - (segs - 1) * U) / segs;
-    const pct = `${(share * 100).toFixed(1)}%`;
-    tree += `${fitText(lang.toUpperCase(), C.x + 24, ty, U, L1, C.w - 48 - textWidth(pct, U) - 12)}${text(pct, C.x + C.w - 24, ty, U, L2, { anchor: 'end' })}`;
+  SKILLS.forEach(([name, share], k) => {
+    const ty = C.y + 80 + k * 76;
+    const segs = 12;
+    const pct = `${share.toFixed(1)}%`;
+    const pctW = textWidth('00.0%', U);
+    const segW = (C.w - 48 - pctW - 16 - (segs - 1) * U) / segs;
+    const on = Math.max(1, Math.round((share / 100) * segs));
+    tree += fitText(name, C.x + 24, ty, U, L1, C.w - 48);
     for (let s = 0; s < segs; s++) {
-      tree += `<rect${s < on ? ` class="pop" style="animation-delay:${(0.5 + k * 0.15 + s * 0.03).toFixed(2)}s"` : ''} x="${C.x + 24 + s * (segW + U)}" y="${ty + 36}" width="${segW}" height="12" fill="${s < on ? L1 : L3}"/>`;
+      tree += `<rect${s < on ? ` class="pop" style="animation-delay:${(0.5 + k * 0.15 + s * 0.03).toFixed(2)}s"` : ''} x="${C.x + 24 + s * (segW + U)}" y="${ty + 40}" width="${segW}" height="12" fill="${s < on ? L1 : L3}"/>`;
     }
+    tree += text(pct, C.x + C.w - 24, ty + 36, U, L2, { anchor: 'end' });
   });
   const skills = `${lcdPanel(C.x, C.y, C.w, C.h)}
 ${text('SKILL TREE', C.x + 24, C.y + 32, U, L1)}
 ${tree}
-${sum === 0 ? text('NO PUBLIC CODE YET.', C.x + 24, C.y + 100, U, L2) : ''}`;
+${fitText('*SOURCE: VIBES', C.x + 24, C.y + C.h - 52, U, L2, C.w - 48)}`;
 
   // Console shell: dark bezel around the LCD, faint dot-matrix grid, power LED and two buttons.
   const screen = { x: 24, y: 104, w: W - 48, h: 520 };
@@ -644,16 +634,15 @@ ${button(W - 184, H - 80)}${button(W - 112, H - 92)}`;
   const body = card(
     W,
     H,
-    `${header(W, 'PLAYER STATS', `PUBLIC DATA · ${stamp(now)}`, { colour: PAL.Z, shadow: PAL.w, rightColour: PAL.G, rule: PAL.g })}
+    `${header(W, 'PLAYER STATS', 'STATS MAY BE EXAGGERATED', { colour: PAL.Z, shadow: PAL.w, rightColour: PAL.G, rule: PAL.g })}
 ${shell}${portrait}${statsPanel}${skills}${grid}${controls}`,
     { bg: PAL.W, border: PAL.G, frame: PAL.o, scan: false },
   );
-  const langText = top.map(([lang, n]) => `${lang} ${sum ? ((n / sum) * 100).toFixed(1) : 0}%`).join(', ');
   return svgDoc({
     w: W,
     h: H,
     title: 'Player stats',
-    desc: `Player stats on a handheld console screen. Level ${level}, ${xp} of ${XP_PER_LEVEL} XP. ${total} contributions in the last 12 months over ${active} days, best streak ${longest} days, current streak ${current} days, ${stats.repos} public repos, ${stats.stars} stars. Languages: ${langText}.`,
+    desc: `Tongue-in-cheek player stats on a handheld console screen. Class: vibe coder. Level 9001, next level: never. Prompts 99999+, chai drank 9001, bugs shipped: 0 (asterisk), sleep 4 hours. Real numbers: ${stats.repos} public repos (side quests), ${total} commits in the last 12 months over ${active} days, best streak ${longest} days. Skill tree: ${SKILLS.map(([n, s]) => `${n.toLowerCase()} ${s}%`).join(', ')}. Source: vibes.`,
     defs: `<pattern id="lcdgrid" width="4" height="4" patternUnits="userSpaceOnUse"><rect x="3" width="1" height="4" fill="${PAL['3']}" fill-opacity=".35"/><rect y="3" width="4" height="1" fill="${PAL['3']}" fill-opacity=".35"/></pattern>`,
     css,
     body,
@@ -987,7 +976,7 @@ function buildMap(days, now = new Date()) {
     `${sky(W, H, 3, { stars: 0, bands: [[PAL.U, 0.4], [PAL.u, 1]] })}
 ${clouds}
 ${hills}
-${header(W, 'LEVEL MAP', 'LAST 52 WEEKS OF COMMITS', { colour: PAL.w, shadow: PAL.B, rightColour: PAL.z, rule: PAL.w })}
+${header(W, 'LEVEL MAP', '52 WEEKS · PUBLIC COMMITS ONLY', { colour: PAL.w, shadow: PAL.B, rightColour: PAL.z, rule: PAL.w })}
 ${blocks}
 ${coins}
 ${groundTiles}
