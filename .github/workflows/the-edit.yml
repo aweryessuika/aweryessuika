@@ -1,4 +1,4 @@
-name: The edit (daily stats + timeline render)
+name: Daily stats + level map render
 
 on:
   schedule:
@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Render assets/stats.svg and assets/timeline.svg from live GitHub data
+      - name: Render assets/stats.svg and assets/map.svg from live GitHub data
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/build.mjs --live
@@ -31,10 +31,10 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/stats.svg assets/timeline.svg
+          git add assets/stats.svg assets/map.svg
           if git diff --staged --quiet; then
             echo "Nothing changed."
           else
-            git commit -m "Re-render stats and timeline"
+            git commit -m "Re-render stats and level map"
             git push
           fi
