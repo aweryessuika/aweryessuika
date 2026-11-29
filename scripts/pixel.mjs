@@ -31,7 +31,52 @@ export const PAL = {
   H: '#3E3358', // hair highlight
   p: '#8E5BFF', // purple
   m: '#6B2E3A', // mouth
+  // wood + parchment (inventory chest)
+  k: '#4A2C1C', // wood dark
+  K: '#7A4A2E', // wood
+  j: '#B9773F', // wood light
+  P: '#EAD7A8', // parchment
+  O: '#B8955A', // parchment shadow
+  // camo (Kavach, from the retailer app's army green)
+  A: '#232B17', // camo darkest
+  t: '#3E4C24', // camo dark
+  T: '#5F7234', // camo mid
+  L: '#9FB462', // camo light / stencil
+  // handheld LCD greens
+  1: '#16301A',
+  2: '#2F5A2C',
+  3: '#79A33A',
+  4: '#C3DB7E',
+  // daytime sky + ground
+  u: '#8FDBFF', // sky light
+  U: '#3FA6F2', // sky
+  d: '#8A5A2E', // dirt
+  D: '#5A3820', // dirt dark
+  // synthwave dusk
+  z: '#24103A', // deep purple
+  Z: '#4E1A68', // purple
+  x: '#FF4FA3', // magenta
+  X: '#A82374', // magenta dark
+  i: '#FF7A59', // sunset orange
+  I: '#FFC45C', // sunset gold
 };
+
+// Map any sprite onto the 4-shade LCD greens by luminance (for the handheld screen look).
+export function toLCD(rows) {
+  const lum = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  return rows.map((row) =>
+    [...row]
+      .map((ch) => {
+        if (ch === '.') return '.';
+        const l = lum(PAL[ch]);
+        return l < 45 ? '1' : l < 110 ? '2' : l < 185 ? '3' : '4';
+      })
+      .join(''),
+  );
+}
 
 // ------------------------------------------------------------------ 5x7 bitmap font
 

@@ -11,7 +11,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PAL, text, textWidth, sprite, mask, panel, spritesToPNG } from './pixel.mjs';
+import { PAL, text, textWidth, sprite, mask, panel, spritesToPNG, toLCD } from './pixel.mjs';
 import { PLAYER, RUNNER, TOOL_ART, UI, PHONE, PHONE_HOME, LOCK, CAMERA, POT, STEAM, COIN, HEART } from './sprites.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -68,22 +68,30 @@ function notched(w, h, n = 8) {
   return `M${n} 0H${w - n}V${n / 2}H${w - n / 2}V${n}H${w}V${h - n}H${w - n / 2}V${h - n / 2}H${w - n}V${h}H${n}V${h - n / 2}H${n / 2}V${h - n}H0V${n}H${n / 2}V${n / 2}H${n}Z`;
 }
 
-// Standard card: notched outline, 4-unit border, night background, CRT scanlines on top.
-function card(w, h, inner, { bg = PAL.n, border = PAL.q } = {}) {
+// Card: notched outline, a border ring, a themed background (colour or pattern url), optional CRT
+// scanlines. Each section passes its own theme so every box lives in a different world.
+function card(w, h, inner, { bg = PAL.n, border = PAL.q, frame = PAL.o, scan = true } = {}) {
   return `<clipPath id="cardClip"><path d="${notched(w, h)}"/></clipPath>
 <g clip-path="url(#cardClip)">
 <rect width="${w}" height="${h}" fill="${border}"/>
-<rect x="${U}" y="${U}" width="${w - 2 * U}" height="${h - 2 * U}" fill="${PAL.o}"/>
+<rect x="${U}" y="${U}" width="${w - 2 * U}" height="${h - 2 * U}" fill="${frame}"/>
 <rect x="${2 * U}" y="${2 * U}" width="${w - 4 * U}" height="${h - 4 * U}" fill="${bg}"/>
 ${inner}
-<rect width="${w}" height="${h}" fill="url(#scan)"/>
+${scan ? `<rect width="${w}" height="${h}" fill="url(#scan)"/>` : ''}
 </g>`;
 }
 
-function header(w, title, right) {
-  return `${text(title, 32, 32, 8, PAL.y, { shadow: PAL.o })}
-${right ? text(right, w - 32, 44, U, PAL.g, { anchor: 'end' }) : ''}
-<rect x="32" y="${32 + 8 * 7 + 16}" width="${w - 64}" height="${U}" fill="${PAL.N}"/>`;
+function header(w, title, right, { colour = PAL.y, shadow = PAL.o, rightColour = PAL.g, rule = PAL.N } = {}) {
+  return `${text(title, 32, 32, 8, colour, { shadow })}
+${right ? text(right, w - 32, 44, U, rightColour, { anchor: 'end' }) : ''}
+<rect x="32" y="${32 + 8 * 7 + 16}" width="${w - 64}" height="${U}" fill="${rule}"/>`;
+}
+
+// Tiled pattern from sprite rows (one tile), for textured backgrounds like wood, tiles and camo.
+function tilePattern(id, rows, px) {
+  const tw = rows[0].length * px;
+  const th = rows.length * px;
+  return `<pattern id="${id}" width="${tw}" height="${th}" patternUnits="userSpaceOnUse">${sprite(rows, 0, 0, px)}</pattern>`;
 }
 
 // Text that must fit a box; throws instead of silently overflowing.
@@ -163,6 +171,14 @@ function ditherDefs(bands = [[PAL.n, PAL.N], [PAL.N, PAL.q]]) {
 
 // ------------------------------------------------------------------ hero: title screen
 
+const DUSK = [
+  [PAL.n, 0.3],
+  [PAL.z, 0.52],
+  [PAL.Z, 0.7],
+  [PAL.X, 0.84],
+  [PAL.i, 1],
+];
+
 function buildHero() {
   const W = 1280;
   const H = 640;
@@ -183,7 +199,11 @@ function buildHero() {
       continue;
     }
     const top = H - 24 - bh;
-    city += `<rect x="${x}" y="${top}" width="${bw}" height="${bh}" fill="${PAL.o}"/><rect x="${x}" y="${top}" width="${bw}" height="${U}" fill="${PAL.N}"/>`;
+    city += `<rect x="${x}" y="${top}" width="${bw}" height="${bh}" fill="${PAL.o}"/><rect x="${x}" y="${top}" width="${bw}" height="${U}" fill="${PAL.Z}"/>`;
+    if (rand() < 0.3 && bw >= 64) {
+      const neon = rand() < 0.5 ? PAL.x : PAL.c;
+      city += `<g class="tw" style="animation-delay:-${(rand() * 2).toFixed(2)}s"><rect x="${x + 8}" y="${top - 16}" width="${bw - 16}" height="12" fill="${PAL.o}"/><rect x="${x + 12}" y="${top - 12}" width="${bw - 24}" height="4" fill="${neon}"/></g>`;
+    }
     for (let wy = top + 16; wy < H - 48; wy += 16) {
       for (let wx = x + 8; wx < x + bw - 8; wx += 16) {
         const r = rand();
@@ -262,7 +282,7 @@ ${text('FILMS + CODE.', bx + 20, by + 60, U, PAL.B)}
   const body = `${card(
     W,
     H,
-    `${sky(W, H, 7, { stars: 70 })}
+    `${sky(W, H, 7, { stars: 70, bands: DUSK })}
 ${sprite(moon, 776, 80, SP)}
 ${city}
 <rect x="0" y="${H - 24}" width="${W}" height="24" fill="${PAL.o}"/>
@@ -282,8 +302,13 @@ ${text('BHOPAL > BANGALORE', 64, 404, U, PAL.g)}
     w: W,
     h: H,
     title: 'Pranjay Rathore: title screen',
-    desc: "8-bit title screen. Pranjay Rathore, AI filmmaker and creative developer, Bhopal to Bangalore. A pixel character on a rooftop says: Hi, I'm Awer! Films + code. Press start.",
-    defs: ditherDefs(),
+    desc: "8-bit title screen at dusk. Pranjay Rathore, AI filmmaker and creative developer, Bhopal to Bangalore. A pixel character on a rooftop says: Hi, I'm Awer! Films + code. Press start.",
+    defs: ditherDefs([
+      [PAL.n, PAL.z],
+      [PAL.z, PAL.Z],
+      [PAL.Z, PAL.X],
+      [PAL.X, PAL.i],
+    ]),
     css,
     body,
   });
@@ -291,21 +316,23 @@ ${text('BHOPAL > BANGALORE', 64, 404, U, PAL.g)}
 
 // ------------------------------------------------------------------ connect buttons
 
+// Each button is its own colour: LinkedIn blue, email sunset orange, Kavach camo green.
 const BUTTONS = [
-  { file: 'btn-linkedin.svg', label: 'LINKEDIN', icon: UI.linkedin, colour: PAL.b },
-  { file: 'btn-email.svg', label: 'EMAIL', icon: UI.mail, colour: PAL.c },
-  { file: 'btn-kavach.svg', label: 'KAVACH', icon: UI.shield, colour: PAL.v },
+  { file: 'btn-linkedin.svg', label: 'LINKEDIN', icon: UI.linkedin, face: PAL.B, light: PAL.b, dark: PAL.n, ink: PAL.w },
+  { file: 'btn-email.svg', label: 'EMAIL', icon: UI.mail, face: PAL.i, light: PAL.I, dark: PAL.X, ink: PAL.z },
+  { file: 'btn-kavach.svg', label: 'KAVACH', icon: UI.shield, face: PAL.t, light: PAL.T, dark: PAL.A, ink: PAL.w },
 ];
 
 // A chunky arcade button that presses itself once per cycle (each button offset in time).
-function buildButton({ label, icon, colour }, index) {
+function buildButton({ label, icon, face: faceColour, light, dark, ink }, index) {
   const H = 64;
   const W = 12 * U + 12 * U + 4 * U + textWidth(label, U) + 8 * U;
-  const face = (dy, light, dark) => `<rect x="${U}" y="${U + dy}" width="${W - 2 * U}" height="${H - 3 * U}" fill="${dark}"/>
-<rect x="${U}" y="${U + dy}" width="${W - 3 * U}" height="${H - 4 * U}" fill="${light}"/>
-<rect x="${2 * U}" y="${2 * U + dy}" width="${W - 4 * U}" height="${H - 6 * U}" fill="${PAL.q}"/>
+  const colour = light;
+  const face = (dy, hi, lo) => `<rect x="${U}" y="${U + dy}" width="${W - 2 * U}" height="${H - 3 * U}" fill="${lo}"/>
+<rect x="${U}" y="${U + dy}" width="${W - 3 * U}" height="${H - 4 * U}" fill="${hi}"/>
+<rect x="${2 * U}" y="${2 * U + dy}" width="${W - 4 * U}" height="${H - 6 * U}" fill="${faceColour}"/>
 ${sprite(icon, 6 * U, 4 * U + dy, U)}
-${text(label, 6 * U + 12 * U + 4 * U, (H - 7 * U) / 2 - U + dy, U, PAL.w)}`;
+${text(label, 6 * U + 12 * U + 4 * U, (H - 7 * U) / 2 - U + dy, U, ink)}`;
   const css = `
 .up{animation:up 6s steps(1) infinite;animation-delay:${1 + index * 0.4}s}
 @keyframes up{0%{opacity:0}4%{opacity:1}}
@@ -313,8 +340,8 @@ ${text(label, 6 * U + 12 * U + 4 * U, (H - 7 * U) / 2 - U + dy, U, PAL.w)}`;
 @keyframes dn{0%{opacity:1}4%{opacity:0}}`;
   const body = `<rect width="${W}" height="${H}" fill="${PAL.o}"/>
 <rect x="0" y="${H - U}" width="${W}" height="${U}" fill="${colour}"/>
-<g class="up">${face(0, PAL.Q, PAL.N)}</g>
-<g class="dn">${face(U, PAL.N, PAL.Q)}</g>`;
+<g class="up">${face(0, light, dark)}</g>
+<g class="dn">${face(U, dark, light)}</g>`;
   return svgDoc({ w: W, h: H, title: label.toLowerCase(), desc: `${label.toLowerCase()} link`, css, body });
 }
 
@@ -360,6 +387,28 @@ function toolIcon(key, x, y) {
   return mask(m, x, y, U, colour);
 }
 
+// 32 x 16 wood tile: two planks with staggered joints and a little grain.
+function woodTile() {
+  const rand = rng(12);
+  return Array.from({ length: 16 }, (_, y) => {
+    if (y === 7 || y === 15) return 'k'.repeat(32);
+    let row = '';
+    for (let x = 0; x < 32; x++) {
+      if ((y < 7 && x === 0) || (y > 7 && x === 16)) row += 'k';
+      else row += 'K';
+    }
+    const chars = [...row];
+    for (let g = 0; g < 2; g++) {
+      if (rand() < 0.7) {
+        const gx = 2 + Math.floor(rand() * 24);
+        const len = 2 + Math.floor(rand() * 4);
+        for (let k = 0; k < len; k++) if (chars[gx + k] === 'K') chars[gx + k] = 'j';
+      }
+    }
+    return chars.join('');
+  });
+}
+
 function buildTools() {
   const W = 1280;
   const H = 664;
@@ -378,11 +427,11 @@ function buildTools() {
   TOOLS.forEach((tool, k) => {
     const sx = x0 + (k % cols) * (slot + gap);
     const sy = y0 + Math.floor(k / cols) * (slot + gap);
-    slots += `${panel(sx, sy, slot, slot, U, { fill: PAL.N, light: PAL.q, dark: PAL.o })}
+    slots += `${panel(sx, sy, slot, slot, U, { fill: PAL.k, light: PAL.j, dark: PAL.o })}
 <g class="it" style="animation-delay:${(k * step).toFixed(2)}s">${toolIcon(tool.key, sx + 24, sy + 24)}</g>`;
     notes += `<g class="note" style="animation-delay:${(k * step).toFixed(2)}s">
-${fitText(`▶ ${tool.name}`, x0 + 32, boxY + 24, U, PAL.y, 1000)}
-${fitText(tool.note, x0 + 32, boxY + 64, U, PAL.w, 1000)}
+${fitText(`▶ ${tool.name}`, x0 + 32, boxY + 24, U, PAL.R, 1000)}
+${fitText(tool.note, x0 + 32, boxY + 64, U, PAL.k, 1000)}
 </g>`;
     const dx = sx - x0;
     const dy = sy - y0;
@@ -392,7 +441,7 @@ ${fitText(tool.note, x0 + 32, boxY + 64, U, PAL.w, 1000)}
   // Yellow corner brackets that hop from slot to slot like an inventory cursor.
   const c = 16;
   const o = 8;
-  const cursor = `<g class="cur"><path fill="${PAL.y}" d="M${x0 - o} ${y0 - o}h${c}v${U}h-${c - U}v${c - U}h-${U}zM${x0 + slot + o} ${y0 - o}h-${c}v${U}h${c - U}v${c - U}h${U}zM${x0 - o} ${y0 + slot + o}h${c}v-${U}h-${c - U}v-${c - U}h-${U}zM${x0 + slot + o} ${y0 + slot + o}h-${c}v-${U}h${c - U}v-${c - U}h${U}z"/></g>`;
+  const cursor = `<g class="cur"><path fill="${PAL.w}" d="M${x0 - o} ${y0 - o}h${c}v${U}h-${c - U}v${c - U}h-${U}zM${x0 + slot + o} ${y0 - o}h-${c}v${U}h${c - U}v${c - U}h${U}zM${x0 - o} ${y0 + slot + o}h${c}v-${U}h-${c - U}v-${c - U}h-${U}zM${x0 + slot + o} ${y0 + slot + o}h-${c}v-${U}h${c - U}v-${c - U}h${U}z"/></g>`;
 
   const css = `
 .cur{animation:cur ${cycle.toFixed(2)}s steps(1,end) infinite}
@@ -402,22 +451,28 @@ ${fitText(tool.note, x0 + 32, boxY + 64, U, PAL.w, 1000)}
 .note{opacity:0;animation:note ${cycle.toFixed(2)}s steps(1,end) infinite}
 @keyframes note{0%{opacity:1}${((1 / TOOLS.length) * 100).toFixed(4)}%{opacity:0}}`;
 
+  // Gold corner plates with a rivet, so the card reads as a treasure chest.
+  const plate = (px, py) => `<rect x="${px}" y="${py}" width="32" height="32" fill="${PAL.o}"/><rect x="${px + U}" y="${py + U}" width="24" height="24" fill="${PAL.Y}"/><rect x="${px + U}" y="${py + U}" width="20" height="${U}" fill="${PAL.y}"/><rect x="${px + 12}" y="${py + 12}" width="8" height="8" fill="${PAL.k}"/>`;
+
   const body = card(
     W,
     H,
-    `${header(W, 'INVENTORY', `${TOOLS.length} ITEMS · LANGUAGES & TOOLS`)}
+    `${header(W, 'INVENTORY', `${TOOLS.length} ITEMS · LANGUAGES & TOOLS`, { colour: PAL.y, shadow: PAL.k, rightColour: PAL.P, rule: PAL.k })}
 ${slots}
 ${cursor}
-${panel(x0, boxY, W - 2 * x0, 104, U, { fill: PAL.N, light: PAL.q, dark: PAL.o })}
+${panel(x0, boxY, W - 2 * x0, 104, U, { fill: PAL.P, light: PAL.w, dark: PAL.O, outline: PAL.k })}
 ${notes}
-<g class="rm">${text(`${TOOLS.length} ITEMS IN THE BAG.`, x0 + 32, boxY + 44, U, PAL.w)}</g>`,
+<g class="rm">${text(`${TOOLS.length} ITEMS IN THE BAG.`, x0 + 32, boxY + 44, U, PAL.k)}</g>
+${plate(8, 8)}${plate(W - 40, 8)}${plate(8, H - 40)}${plate(W - 40, H - 40)}`,
+    { bg: 'url(#wood)', border: PAL.Y, frame: PAL.k, scan: false },
   );
 
   return svgDoc({
     w: W,
     h: H,
     title: 'Inventory: languages and tools',
-    desc: `Inventory of ${TOOLS.length} items: ${TOOLS.map((t) => `${t.name.toLowerCase()} (${t.note.toLowerCase()})`).join(', ')}`,
+    desc: `A wooden treasure chest holding ${TOOLS.length} items: ${TOOLS.map((t) => `${t.name.toLowerCase()} (${t.note.toLowerCase()})`).join(', ')}`,
+    defs: tilePattern('wood', woodTile(), U),
     css,
     body,
   });
@@ -489,51 +544,43 @@ function streaks(days) {
 
 // ------------------------------------------------------------------ player stats
 
-const LANG_COLOURS = {
-  TypeScript: '#3178C6',
-  JavaScript: '#F1E05A',
-  CSS: '#8E5BFF',
-  HTML: '#E34C26',
-  Python: '#3572A5',
-  Kotlin: '#A97BFF',
-  Shell: '#89E051',
-  GLSL: '#5686A5',
-  MDX: '#FCB32C',
-  SCSS: '#C6538C',
-  Java: '#B07219',
-};
-
 const XP_PER_LEVEL = 50;
 
+// Player stats live on a handheld console: grey plastic shell, green 4-shade LCD, power LED.
 function buildStats(stats, days, now = new Date()) {
   const W = 1280;
-  const H = 600;
+  const H = 712;
   const total = days.reduce((s, d) => s + d.count, 0);
   const active = days.filter((d) => d.count > 0).length;
   const { longest, current } = streaks(days);
   const level = Math.floor(total / XP_PER_LEVEL) + 1;
   const xp = total % XP_PER_LEVEL;
+  const L1 = PAL['1'];
+  const L2 = PAL['2'];
+  const L3 = PAL['3'];
+  const L4 = PAL['4'];
+  const lcdPanel = (x, y, w, h) => panel(x, y, w, h, U, { fill: L4, light: L4, dark: L3, outline: L1 });
 
   // Panel A: portrait
-  const A = { x: 32, y: 112, w: 368, h: 456 };
-  const portrait = `${panel(A.x, A.y, A.w, A.h, U, { fill: PAL.N, light: PAL.q, dark: PAL.o })}
-<rect x="${A.x + 24}" y="${A.y + 24}" width="${A.w - 48}" height="280" fill="${PAL.n}"/>
-<rect x="${A.x + 24}" y="${A.y + 248}" width="${A.w - 48}" height="56" fill="${PAL.q}"/>
-${sprite(PLAYER.thumbs, A.x + (A.w - 24 * 8) / 2, A.y + 48, 8)}
-${fitText('AWER', A.x + A.w / 2, A.y + 320, 8, PAL.y, A.w - 48, { anchor: 'middle', shadow: PAL.o })}
-${fitText('FILM + CODE', A.x + A.w / 2, A.y + 388, U, PAL.g, A.w - 48, { anchor: 'middle' })}
-${[0, 1, 2].map((k) => sprite(HEART, A.x + A.w / 2 - 52 + k * 36, A.y + 416, U)).join('')}`;
+  const A = { x: 56, y: 136, w: 352, h: 456 };
+  const portrait = `${lcdPanel(A.x, A.y, A.w, A.h)}
+<rect x="${A.x + 24}" y="${A.y + 24}" width="${A.w - 48}" height="280" fill="${L3}"/>
+<rect x="${A.x + 24}" y="${A.y + 248}" width="${A.w - 48}" height="56" fill="${L2}"/>
+${sprite(toLCD(PLAYER.thumbs), A.x + (A.w - 24 * 8) / 2, A.y + 48, 8)}
+${fitText('AWER', A.x + A.w / 2, A.y + 320, 8, L1, A.w - 48, { anchor: 'middle', shadow: L3 })}
+${fitText('FILM + CODE', A.x + A.w / 2, A.y + 388, U, L2, A.w - 48, { anchor: 'middle' })}
+${[0, 1, 2].map((k) => sprite(toLCD(HEART), A.x + A.w / 2 - 52 + k * 36, A.y + 424, U)).join('')}`;
 
   // Panel B: level, XP bar, stat lines
-  const B = { x: 424, y: 112, w: 392, h: 456 };
+  const B = { x: 432, y: 136, w: 384, h: 456 };
   const cells = 20;
   const filled = Math.round((xp / XP_PER_LEVEL) * cells);
   const cellW = (B.w - 48 - (cells - 1) * U) / cells;
   let bar = '';
   for (let k = 0; k < cells; k++) {
     const cx = B.x + 24 + k * (cellW + U);
-    bar += `<rect x="${cx}" y="${B.y + 96}" width="${cellW}" height="24" fill="${PAL.o}"/>`;
-    if (k < filled) bar += `<rect class="pop" style="animation-delay:${(0.3 + k * 0.08).toFixed(2)}s" x="${cx}" y="${B.y + 96}" width="${cellW}" height="24" fill="${PAL.c}"/>`;
+    bar += `<rect x="${cx}" y="${B.y + 96}" width="${cellW}" height="24" fill="${L3}"/>`;
+    if (k < filled) bar += `<rect class="pop" style="animation-delay:${(0.3 + k * 0.08).toFixed(2)}s" x="${cx}" y="${B.y + 96}" width="${cellW}" height="24" fill="${L1}"/>`;
   }
   const lines = [
     ['TOTAL XP', String(total)],
@@ -548,16 +595,16 @@ ${[0, 1, 2].map((k) => sprite(HEART, A.x + A.w / 2 - 52 + k * 36, A.y + 416, U))
   lines.forEach(([label, value], k) => {
     const ly = B.y + 184 + k * 36;
     const labelMax = B.w - 48 - textWidth(value, U) - 24;
-    statLines += `${fitText(label, B.x + 24, ly, U, PAL.g, labelMax)}${text(value, B.x + B.w - 24, ly, U, PAL.w, { anchor: 'end' })}`;
+    statLines += `${fitText(label, B.x + 24, ly, U, L2, labelMax)}${text(value, B.x + B.w - 24, ly, U, L1, { anchor: 'end' })}`;
   });
-  const statsPanel = `${panel(B.x, B.y, B.w, B.h, U, { fill: PAL.N, light: PAL.q, dark: PAL.o })}
-${fitText(`LV ${String(level).padStart(2, '0')}`, B.x + 24, B.y + 24, 8, PAL.y, B.w - 48, { shadow: PAL.o })}
-${text(`NEXT LV IN ${XP_PER_LEVEL - xp} XP`, B.x + 24, B.y + 136, U, PAL.c)}
+  const statsPanel = `${lcdPanel(B.x, B.y, B.w, B.h)}
+${fitText(`LV ${String(level).padStart(2, '0')}`, B.x + 24, B.y + 24, 8, L1, B.w - 48, { shadow: L3 })}
+${text(`NEXT LV IN ${XP_PER_LEVEL - xp} XP`, B.x + 24, B.y + 136, U, L2)}
 ${bar}
 ${statLines}`;
 
   // Panel C: skill tree (language mix)
-  const C = { x: 840, y: 112, w: 408, h: 456 };
+  const C = { x: 840, y: 136, w: 384, h: 456 };
   const sum = stats.langs.reduce((s, [, n]) => s + n, 0);
   const top = stats.langs.slice(0, 5);
   const rest = stats.langs.slice(5).reduce((s, [, n]) => s + n, 0);
@@ -566,37 +613,85 @@ ${statLines}`;
   top.forEach(([lang, n], k) => {
     const share = sum ? n / sum : 0;
     const ty = C.y + 88 + k * 60;
-    const colour = LANG_COLOURS[lang] ?? PAL.g;
     const segs = 16;
     const on = Math.max(1, Math.round(share * segs));
     const segW = (C.w - 48 - (segs - 1) * U) / segs;
-    tree += `${fitText(lang.toUpperCase(), C.x + 24, ty, U, PAL.w, 240)}${text(`${(share * 100).toFixed(1)}%`, C.x + C.w - 24, ty, U, PAL.g, { anchor: 'end' })}`;
+    const pct = `${(share * 100).toFixed(1)}%`;
+    tree += `${fitText(lang.toUpperCase(), C.x + 24, ty, U, L1, C.w - 48 - textWidth(pct, U) - 12)}${text(pct, C.x + C.w - 24, ty, U, L2, { anchor: 'end' })}`;
     for (let s = 0; s < segs; s++) {
-      tree += `<rect${s < on ? ` class="pop" style="animation-delay:${(0.5 + k * 0.15 + s * 0.03).toFixed(2)}s"` : ''} x="${C.x + 24 + s * (segW + U)}" y="${ty + 36}" width="${segW}" height="12" fill="${s < on ? colour : PAL.o}"/>`;
+      tree += `<rect${s < on ? ` class="pop" style="animation-delay:${(0.5 + k * 0.15 + s * 0.03).toFixed(2)}s"` : ''} x="${C.x + 24 + s * (segW + U)}" y="${ty + 36}" width="${segW}" height="12" fill="${s < on ? L1 : L3}"/>`;
     }
   });
-  const skills = `${panel(C.x, C.y, C.w, C.h, U, { fill: PAL.N, light: PAL.q, dark: PAL.o })}
-${text('SKILL TREE', C.x + 24, C.y + 32, U, PAL.y)}
+  const skills = `${lcdPanel(C.x, C.y, C.w, C.h)}
+${text('SKILL TREE', C.x + 24, C.y + 32, U, L1)}
 ${tree}
-${sum === 0 ? text('NO PUBLIC CODE YET.', C.x + 24, C.y + 100, U, PAL.g) : ''}`;
+${sum === 0 ? text('NO PUBLIC CODE YET.', C.x + 24, C.y + 100, U, L2) : ''}`;
+
+  // Console shell: dark bezel around the LCD, faint dot-matrix grid, power LED and two buttons.
+  const screen = { x: 24, y: 104, w: W - 48, h: 520 };
+  const shell = `<rect x="${screen.x}" y="${screen.y}" width="${screen.w}" height="${screen.h}" fill="${PAL.G}"/>
+<rect x="${screen.x + 16}" y="${screen.y + 16}" width="${screen.w - 32}" height="${screen.h - 32}" fill="${L4}"/>`;
+  const grid = `<rect x="${screen.x + 16}" y="${screen.y + 16}" width="${screen.w - 32}" height="${screen.h - 32}" fill="url(#lcdgrid)"/>`;
+  const button = (bx, by) => `<rect x="${bx + 8}" y="${by}" width="32" height="48" fill="${PAL.o}"/><rect x="${bx}" y="${by + 8}" width="48" height="32" fill="${PAL.o}"/><rect x="${bx + 8}" y="${by + 4}" width="32" height="40" fill="${PAL.X}"/><rect x="${bx + 4}" y="${by + 8}" width="40" height="32" fill="${PAL.X}"/><rect x="${bx + 12}" y="${by + 8}" width="16" height="8" fill="${PAL.x}"/>`;
+  const controls = `<rect x="40" y="${H - 64}" width="16" height="16" fill="${PAL.o}"/><rect class="blink" x="44" y="${H - 60}" width="8" height="8" fill="${PAL.r}"/>
+${text('POWER', 72, H - 64, U, PAL.G)}
+${button(W - 184, H - 80)}${button(W - 112, H - 92)}`;
 
   const css = `
 .pop{animation:pop .1s steps(1) both}
 @keyframes pop{from{opacity:0}}`;
 
-  const body = card(W, H, `${header(W, 'PLAYER STATS', `PUBLIC DATA · ${stamp(now)}`)}${portrait}${statsPanel}${skills}`);
+  const body = card(
+    W,
+    H,
+    `${header(W, 'PLAYER STATS', `PUBLIC DATA · ${stamp(now)}`, { colour: PAL.Z, shadow: PAL.w, rightColour: PAL.G, rule: PAL.g })}
+${shell}${portrait}${statsPanel}${skills}${grid}${controls}`,
+    { bg: PAL.W, border: PAL.G, frame: PAL.o, scan: false },
+  );
   const langText = top.map(([lang, n]) => `${lang} ${sum ? ((n / sum) * 100).toFixed(1) : 0}%`).join(', ');
   return svgDoc({
     w: W,
     h: H,
     title: 'Player stats',
-    desc: `Level ${level}, ${xp} of ${XP_PER_LEVEL} XP. ${total} contributions in the last 12 months over ${active} days, best streak ${longest} days, current streak ${current} days, ${stats.repos} public repos, ${stats.stars} stars. Languages: ${langText}.`,
+    desc: `Player stats on a handheld console screen. Level ${level}, ${xp} of ${XP_PER_LEVEL} XP. ${total} contributions in the last 12 months over ${active} days, best streak ${longest} days, current streak ${current} days, ${stats.repos} public repos, ${stats.stars} stars. Languages: ${langText}.`,
+    defs: `<pattern id="lcdgrid" width="4" height="4" patternUnits="userSpaceOnUse"><rect x="3" width="1" height="4" fill="${PAL['3']}" fill-opacity=".35"/><rect y="3" width="4" height="1" fill="${PAL['3']}" fill-opacity=".35"/></pattern>`,
     css,
     body,
   });
 }
 
 // ------------------------------------------------------------------ level select: Kavach (1-1)
+
+// Woodland camo: seeded value noise, smoothed twice, cut into 3 tones (Kavach's army green).
+function camo(w, h, cell, seed) {
+  const cols = Math.ceil(w / cell);
+  const rows = Math.ceil(h / cell);
+  const rand = rng(seed);
+  let field = Array.from({ length: rows }, () => Array.from({ length: cols }, () => rand()));
+  for (let pass = 0; pass < 2; pass++) {
+    field = field.map((row, y) =>
+      row.map((_, x) => {
+        let sum = 0;
+        let n = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const v = field[y + dy]?.[x + dx];
+            if (v !== undefined) {
+              sum += v;
+              n += 1;
+            }
+          }
+        }
+        return sum / n;
+      }),
+    );
+  }
+  // Cut at the 35th / 70th percentiles so the three tones always share the area evenly.
+  const sorted = field.flat().sort((a, b) => a - b);
+  const lo = sorted[Math.floor(sorted.length * 0.35)];
+  const hi = sorted[Math.floor(sorted.length * 0.7)];
+  return field.map((row) => row.map((v) => (v < lo ? 'A' : v < hi ? 't' : 'T')).join(''));
+}
 
 function buildKavach() {
   const W = 1280;
@@ -634,33 +729,36 @@ ${sprite(LOCK.body, lockX, lockY + 4 * SP, SP)}
 <g class="ul">${text('UNLOCKED', px + 64, py + 28 * SP + 24, U, PAL.g, { anchor: 'middle' })}</g>
 <g class="lk">${text('LOCKED', px + 64, py + 28 * SP + 24, U, PAL.v, { anchor: 'middle' })}</g>`;
 
-  const left = 48;
-  const maxW = px - left - 64;
+  const left = 56;
+  const maxW = px - left - 80;
   const body = card(
     W,
     H,
-    `${text('WORLD 1-1', 32, 32, U, PAL.g)}
-${chip(W - 32, 24, 'IN PROGRESS', PAL.v, { blink: true })}
-${twoTone('KAVACH', left, 88, 16, PAL.w, PAL.W)}
-${fitText('BOSS: THE MISSED EMI.', left, 224, U, PAL.r, maxW)}
-${fitText('ANDROID DEVICE OWNER APP, RETAILER APP', left, 264, U, PAL.w, maxW)}
-${fitText('AND A CLOUD BACKEND. THE SHOP CALLS', left, 300, U, PAL.w, maxW)}
-${fitText('EVERY LOCK AND UNLOCK.', left, 336, U, PAL.w, maxW)}
-${panel(left, 376, 280, 104, U, { fill: PAL.N, light: PAL.q, dark: PAL.o })}
-${text('LOCK SPEED', left + 24, 396, U, PAL.g)}
-${text('350MS', left + 24, 428, 8, PAL.v, { shadow: PAL.o })}
-${panel(left + 304, 376, 280, 104, U, { fill: PAL.N, light: PAL.q, dark: PAL.o })}
-${text('AUTO-LOCKS', left + 328, 396, U, PAL.g)}
-${text('ZERO', left + 328, 428, 8, PAL.w, { shadow: PAL.o })}
-${fitText('KOTLIN · NODE · NEXT.JS · SQLITE · AWS', left, 504, U, PAL.G, maxW)}
+    `${sprite(camo(W, H, 16, 5), 0, 0, 16)}
+${panel(24, 72, px - 56, H - 96, U, { fill: PAL.A, light: PAL.t, dark: PAL.o, outline: PAL.o })}
+${text('WORLD 1-1', 32, 32, U, PAL.L, { shadow: PAL.o })}
+${chip(W - 32, 24, 'IN PROGRESS', PAL.L, { blink: true })}
+${twoTone('KAVACH', left, 96, 16, PAL.L, PAL.T)}
+${fitText('BOSS: THE MISSED EMI.', left, 232, U, PAL.r, maxW)}
+${fitText('ANDROID DEVICE OWNER APP, RETAILER APP', left, 272, U, PAL.w, maxW)}
+${fitText('AND A CLOUD BACKEND. THE SHOP CALLS', left, 308, U, PAL.w, maxW)}
+${fitText('EVERY LOCK AND UNLOCK.', left, 344, U, PAL.w, maxW)}
+${panel(left, 384, 280, 104, U, { fill: PAL.t, light: PAL.T, dark: PAL.o })}
+${text('LOCK SPEED', left + 24, 404, U, PAL.L)}
+${text('350MS', left + 24, 436, 8, PAL.w, { shadow: PAL.o })}
+${panel(left + 304, 384, 280, 104, U, { fill: PAL.t, light: PAL.T, dark: PAL.o })}
+${text('AUTO-LOCKS', left + 328, 404, U, PAL.L)}
+${text('ZERO', left + 328, 436, 8, PAL.w, { shadow: PAL.o })}
+${fitText('KOTLIN · NODE · NEXT.JS · SQLITE · AWS', left, 504, U, PAL.T, maxW)}
 ${phone}`,
+    { bg: PAL.t, border: PAL.L, frame: PAL.o },
   );
 
   return svgDoc({
     w: W,
     h: H,
     title: 'World 1-1: Kavach',
-    desc: 'World 1-1, Kavach, in progress. Boss: the missed EMI. An Android Device Owner app, a retailer app and a cloud backend; the shop calls every lock and unlock. Lock speed 350 ms, zero auto-locks. Kotlin, Node, Next.js, SQLite, AWS. A pixel phone locks and unlocks on loop.',
+    desc: 'World 1-1, Kavach, in progress, on an army camo background. Boss: the missed EMI. An Android Device Owner app, a retailer app and a cloud backend; the shop calls every lock and unlock. Lock speed 350 ms, zero auto-locks. Kotlin, Node, Next.js, SQLite, AWS. A pixel phone locks and unlocks on loop.',
     css,
     body,
   });
@@ -668,28 +766,32 @@ ${phone}`,
 
 // ------------------------------------------------------------------ level select: half cards
 
-function halfCard({ world, title, lines, stack, status, colour, scene, css = '', desc }) {
+// t = theme: card colours, a background, the text panel behind the copy, and type colours.
+function halfCard({ world, title, lines, stack, status, colour, scene, css = '', defs = '', desc, t }) {
   const W = 640;
-  const maxW = W - 96;
-  const titleY = 352;
+  const maxW = W - 112;
+  const titleY = 360;
   const titleStep = 72;
   const descY = titleY + title.length * titleStep + 8;
   const descStep = 36;
   const stackY = descY + lines.length * descStep + 20;
-  const H = stackY + 7 * U + 40;
+  const H = stackY + 7 * U + 56;
   const body = card(
     W,
     H,
-    `${text(world, 32, 32, U, PAL.g)}
+    `${t.background ?? ''}
+${text(world, 32, 32, U, t.world, { shadow: t.worldShadow })}
 ${chip(W - 32, 24, status, colour)}
-<rect x="32" y="88" width="${W - 64}" height="232" fill="${PAL.o}"/>
-<rect x="${32 + U}" y="${88 + U}" width="${W - 64 - 2 * U}" height="${232 - 2 * U}" fill="${PAL.N}"/>
+<rect x="32" y="88" width="${W - 64}" height="232" fill="${t.sceneFrame}"/>
+<rect x="${32 + U}" y="${88 + U}" width="${W - 64 - 2 * U}" height="${232 - 2 * U}" fill="${t.sceneBg}"/>
 ${scene({ x: 32 + U, y: 88 + U, w: W - 64 - 2 * U, h: 232 - 2 * U })}
-${title.map((line, k) => twoTone(line, 48, titleY + k * titleStep, 8, PAL.w, PAL.W)).join('')}
-${lines.map((line, k) => fitText(line, 48, descY + k * descStep, U, PAL.w, maxW)).join('')}
-${fitText(stack, 48, stackY, U, PAL.G, maxW)}`,
+${panel(32, titleY - 24, W - 64, H - titleY - 8, U, t.textPanel)}
+${title.map((line, k) => twoTone(line, 56, titleY + k * titleStep, 8, t.titleTop, t.titleBottom, t.titleShadow)).join('')}
+${lines.map((line, k) => fitText(line, 56, descY + k * descStep, U, t.ink, maxW)).join('')}
+${fitText(stack, 56, stackY, U, t.stack, maxW)}`,
+    t.card,
   );
-  return svgDoc({ w: W, h: H, title: `${world}: ${title.join(' ')}`, desc, css, body });
+  return svgDoc({ w: W, h: H, title: `${world}: ${title.join(' ')}`, desc, defs, css, body });
 }
 
 function buildDirectorsCut() {
@@ -700,7 +802,21 @@ function buildDirectorsCut() {
     stack: 'NEXT.JS · GSAP · WEBGL',
     status: 'CLEARED ★★★',
     colour: PAL.y,
-    desc: "World 1-2, Director's Cut, cleared with three stars: my portfolio, cut like a film. Next.js, GSAP, WebGL. A pixel film camera throws a flickering blue lens flare.",
+    desc: "World 1-2, Director's Cut, cleared with three stars, set in a cinema with red velvet curtains: my portfolio, cut like a film. Next.js, GSAP, WebGL. A pixel film camera throws a flickering blue lens flare.",
+    defs: tilePattern('velvet', ['mRRrrRRm'], U),
+    t: {
+      card: { bg: 'url(#velvet)', border: PAL.Y, frame: PAL.o },
+      world: PAL.y,
+      worldShadow: PAL.o,
+      sceneFrame: PAL.Y,
+      sceneBg: PAL.o,
+      textPanel: { fill: PAL.o, light: PAL.k, dark: PAL.o, outline: PAL.Y },
+      titleTop: PAL.y,
+      titleBottom: PAL.Y,
+      titleShadow: PAL.m,
+      ink: PAL.w,
+      stack: PAL.O,
+    },
     css: `
 .beam{animation:beam .5s steps(1) infinite}
 @keyframes beam{50%{transform:translateX(16px)}}`,
@@ -713,8 +829,17 @@ function buildDirectorsCut() {
       for (let bx = camX + 20 * SP; bx < x + w; bx += 32) {
         beam += `<rect x="${bx}" y="${lensY - 8}" width="16" height="8" fill="${PAL.c}"/><rect x="${bx + 8}" y="${lensY}" width="16" height="8" fill="${PAL.b}"/>`;
       }
-      return `<rect x="${x}" y="${y}" width="${w}" height="24" fill="${PAL.o}"/>
-<rect x="${x}" y="${y + h - 24}" width="${w}" height="24" fill="${PAL.o}"/>
+      // Stage: a stepped spotlight cone, wooden floor, and the camera beaming its flare at the screen.
+      let cone = '';
+      const coneX = camX + 10 * SP;
+      for (let cy = y; cy < y + h - 40; cy += 8) {
+        const half = 16 + Math.floor(((cy - y) / (h - 40)) * 120 / 8) * 8;
+        cone += `<rect x="${coneX - half}" y="${cy}" width="${half * 2}" height="8" fill="${PAL.I}" fill-opacity=".12"/>`;
+      }
+      return `${cone}
+<rect x="${x}" y="${y + h - 40}" width="${w}" height="40" fill="${PAL.K}"/>
+<rect x="${x}" y="${y + h - 40}" width="${w}" height="${U}" fill="${PAL.j}"/>
+<rect x="${x + 24}" y="${y + h - 32}" width="240" height="8" fill="${PAL.w}" fill-opacity=".25"/>
 <g class="beam">${beam}</g>
 ${sprite(CAMERA, camX, camY, SP)}`;
     },
@@ -728,8 +853,31 @@ function buildRajat() {
     lines: ['CLIENT SITE FOR A', 'CATERING BUSINESS.'],
     stack: 'NEXT.JS · TAILWIND · LENIS',
     status: 'CLEARED',
-    colour: PAL.a,
-    desc: 'World 1-3, Rajat Caterers, cleared: a client site for a catering business. Next.js, Tailwind, Lenis. A pixel cooking pot steams over a flame.',
+    colour: PAL.R,
+    desc: 'World 1-3, Rajat Caterers, cleared, on warm kitchen tiles: a client site for a catering business. Next.js, Tailwind, Lenis. A pixel cooking pot steams over a flame.',
+    defs: tilePattern(
+      'tiles',
+      [
+        ...Array.from({ length: 7 }, () => 'PPPPPPPOIIIIIIIO'),
+        'OOOOOOOOOOOOOOOO',
+        ...Array.from({ length: 7 }, () => 'IIIIIIIOPPPPPPPO'),
+        'OOOOOOOOOOOOOOOO',
+      ],
+      U,
+    ),
+    t: {
+      card: { bg: 'url(#tiles)', border: PAL.R, frame: PAL.k, scan: false },
+      world: PAL.k,
+      worldShadow: null,
+      sceneFrame: PAL.k,
+      sceneBg: PAL.K,
+      textPanel: { fill: PAL.w, light: PAL.w, dark: PAL.O, outline: PAL.k },
+      titleTop: PAL.R,
+      titleBottom: PAL.a,
+      titleShadow: PAL.O,
+      ink: PAL.k,
+      stack: PAL.K,
+    },
     css: `
 .st1{animation:st 1s steps(1) infinite}
 .st2{opacity:0;animation:st2 1s steps(1) infinite}
@@ -775,7 +923,8 @@ function buildMap(days, now = new Date()) {
     const bx = x0 + w * col;
     for (let k = 0; k < stack; k++) {
       const by = ground - (k + 1) * col;
-      blocks += `<rect x="${bx}" y="${by}" width="${col}" height="${col}" fill="${PAL.o}"/><rect x="${bx + U}" y="${by + U}" width="${col - 2 * U}" height="${col - 2 * U}" fill="${PAL.b}"/><rect x="${bx + U}" y="${by + U}" width="${U}" height="${U}" fill="${PAL.c}"/>`;
+      // wooden crate: outline, plank face, light top-left edge, one dark plank seam
+      blocks += `<rect x="${bx}" y="${by}" width="${col}" height="${col}" fill="${PAL.k}"/><rect x="${bx + U}" y="${by + U}" width="${col - 2 * U}" height="${col - 2 * U}" fill="${PAL.K}"/><rect x="${bx + U}" y="${by + U}" width="${col - 2 * U}" height="${U}" fill="${PAL.j}"/><rect x="${bx + U}" y="${by + 2 * U}" width="${col - 2 * U}" height="${U}" fill="${PAL.k}" fill-opacity=".5"/>`;
     }
     const coinY = ground - (stack + 1) * col - 24;
     const delay = `animation-delay:-${((w % 4) * 0.15).toFixed(2)}s`;
@@ -789,13 +938,34 @@ function buildMap(days, now = new Date()) {
     const mx = x0 + d.week * col;
     if (mx - lastX < 88 || mx > W - 96) continue;
     lastX = mx;
-    months += `<rect x="${mx}" y="${ground + 40}" width="${U}" height="12" fill="${PAL.G}"/>${text(MONTHS[Number(d.date.slice(5, 7)) - 1], mx + 8, ground + 44, U, PAL.g)}`;
+    months += `<rect x="${mx}" y="${ground + 40}" width="${U}" height="12" fill="${PAL.D}"/>${text(MONTHS[Number(d.date.slice(5, 7)) - 1], mx + 8, ground + 44, U, PAL.P)}`;
   }
 
-  let groundTiles = '';
-  for (let gx = 16; gx < W - 16; gx += 32) {
-    groundTiles += `<rect x="${gx}" y="${ground}" width="32" height="32" fill="${PAL.Y}"/><rect x="${gx}" y="${ground}" width="32" height="${U}" fill="${PAL.y}"/><rect x="${gx + 28}" y="${ground}" width="${U}" height="32" fill="${PAL.o}"/><rect x="${gx}" y="${ground + 16}" width="32" height="${U}" fill="${PAL.o}"/>`;
+  // Grass strip on top of dirt, with tufts and a few pebbles.
+  const rand = rng(9);
+  let groundTiles = `<rect x="0" y="${ground}" width="${W}" height="${H - ground}" fill="${PAL.d}"/>
+<rect x="0" y="${ground}" width="${W}" height="16" fill="${PAL.v}"/>
+<rect x="0" y="${ground + 16}" width="${W}" height="${U}" fill="${PAL.V}"/>`;
+  for (let gx = 8; gx < W; gx += 16) {
+    if (rand() < 0.6) groundTiles += `<rect x="${gx}" y="${ground - U}" width="${U}" height="${U}" fill="${PAL.v}"/>`;
+    if (rand() < 0.3) groundTiles += `<rect x="${gx}" y="${ground + 28 + Math.floor(rand() * 6) * 8}" width="8" height="${U}" fill="${PAL.D}"/>`;
   }
+
+  // Rolling hills behind the level, and clouds drifting left one pixel-step at a time.
+  let hills = '';
+  for (let hx = 0; hx < W; hx += 8) {
+    const hh = Math.round((48 + 28 * Math.sin(hx / 110) + 16 * Math.sin(hx / 41 + 1)) / 8) * 8;
+    hills += `<rect x="${hx}" y="${ground - hh}" width="8" height="${hh}" fill="${PAL.V}"/><rect x="${hx}" y="${ground - hh}" width="8" height="${U}" fill="${PAL.v}"/>`;
+  }
+  const CLOUD = ['....wwww....', '..wwwwwwww..', '.wwwwwwwwwww', 'wwwwwwwwwwww', '.WWWWWWWWWW.'];
+  const cloudRun = W + 160;
+  const clouds = [
+    [80, 120, 0],
+    [520, 168, 30],
+    [940, 128, 55],
+  ]
+    .map(([cx, cy, lag]) => `<g class="cloud" style="animation-delay:-${lag}s">${sprite(CLOUD, cx, cy, 8)}</g>`)
+    .join('');
 
   const runY = ground - 16 * U;
   const runDur = (nWeeks * 0.3).toFixed(1);
@@ -807,31 +977,36 @@ function buildMap(days, now = new Date()) {
 @keyframes fa{50%{opacity:0}}
 @keyframes fb{50%{opacity:1}}
 .c1{animation:fa .6s steps(1) infinite}
-.c2{opacity:0;animation:fb .6s steps(1) infinite}`;
+.c2{opacity:0;animation:fb .6s steps(1) infinite}
+.cloud{animation:cloud 90s steps(${cloudRun / 8},end) infinite}
+@keyframes cloud{from{transform:translateX(${W}px)}to{transform:translateX(-${cloudRun - W + 200}px)}}`;
 
   const body = card(
     W,
     H,
-    `${sky(W, H, 3, { stars: 30, bands: [[PAL.n, 0.5], [PAL.N, 1]] })}
-${header(W, 'LEVEL MAP', 'LAST 52 WEEKS OF COMMITS')}
+    `${sky(W, H, 3, { stars: 0, bands: [[PAL.U, 0.4], [PAL.u, 1]] })}
+${clouds}
+${hills}
+${header(W, 'LEVEL MAP', 'LAST 52 WEEKS OF COMMITS', { colour: PAL.w, shadow: PAL.B, rightColour: PAL.z, rule: PAL.w })}
 ${blocks}
 ${coins}
 ${groundTiles}
 <g class="run"><g class="ra">${sprite(RUNNER.a, 0, runY, U)}</g><g class="rb">${sprite(RUNNER.b, 0, runY, U)}</g></g>
 ${months}
-${text(`COINS ${total}`, 32, H - 52, U, PAL.y)}
-${text(`DAYS ${active}`, 272, H - 52, U, PAL.w)}
-${text(`BEST ${longest}D`, 472, H - 52, U, PAL.w)}
-${text(`NOW ${current}D`, 680, H - 52, U, PAL.w)}
-${text(stamp(now), W - 32, H - 52, U, PAL.g, { anchor: 'end' })}`,
+${text(`COINS ${total}`, 32, H - 52, U, PAL.y, { shadow: PAL.D })}
+${text(`DAYS ${active}`, 272, H - 52, U, PAL.w, { shadow: PAL.D })}
+${text(`BEST ${longest}D`, 472, H - 52, U, PAL.w, { shadow: PAL.D })}
+${text(`NOW ${current}D`, 680, H - 52, U, PAL.w, { shadow: PAL.D })}
+${text(stamp(now), W - 32, H - 52, U, PAL.P, { anchor: 'end' })}`,
+    { bg: PAL.u, border: PAL.B, frame: PAL.o, scan: false },
   );
 
   return svgDoc({
     w: W,
     h: H,
     title: 'Level map',
-    desc: `My last 52 weeks of GitHub activity as a platformer level: each week with commits is a stack of blocks with a coin on top. ${total} contributions (coins) over ${active} days, best streak ${longest} days, current streak ${current} days. Rendered ${stamp(now)}.`,
-    defs: ditherDefs([[PAL.n, PAL.N]]),
+    desc: `My last 52 weeks of GitHub activity as a daytime platformer level with hills and drifting clouds: each week with commits is a stack of wooden crates with a coin on top. ${total} contributions (coins) over ${active} days, best streak ${longest} days, current streak ${current} days. Rendered ${stamp(now)}.`,
+    defs: ditherDefs([[PAL.U, PAL.u]]),
     css,
     body,
   });
@@ -839,36 +1014,70 @@ ${text(stamp(now), W - 32, H - 52, U, PAL.g, { anchor: 'end' })}`,
 
 // ------------------------------------------------------------------ end screen
 
+// End screen: synthwave sunset, a striped sun sinking into a neon perspective grid.
 function buildEnd() {
   const W = 1280;
-  const H = 400;
+  const H = 432;
   const s = 8;
+  const horizon = 264;
   const digitX = W / 2 + textWidth('CONTINUE? ', s) / 2 - textWidth('0', s) / 2;
-  const lineY = 152;
+  const lineY = 104;
   let digits = '';
-  for (let k = 0; k < 10; k++) digits += text(String(9 - k), digitX, lineY + k * 80, s, PAL.r, { shadow: PAL.o });
+  for (let k = 0; k < 10; k++) digits += text(String(9 - k), digitX, lineY + k * 80, s, PAL.x, { shadow: PAL.o });
+  const label = 'CONTINUE? ';
+  const labelX = W / 2 - textWidth(`${label}0`, s) / 2;
+
+  // Sun: 8-unit rows of a circle above the horizon, gold to orange, with gaps cut into the lower half.
+  const R = 96;
+  let sun = '';
+  const sunRows = R / 8;
+  for (let r = 0; r < sunRows; r++) {
+    const y = horizon - R + r * 8;
+    const dy = horizon - (y + 4);
+    const half = Math.floor(Math.sqrt(Math.max(0, R * R - dy * dy)) / 8) * 8;
+    const fromBottom = sunRows - 1 - r;
+    if ([1, 3, 5].includes(fromBottom)) continue;
+    sun += `<rect x="${W / 2 - half}" y="${y}" width="${half * 2}" height="8" fill="${r < sunRows / 2 ? PAL.I : PAL.i}"/>`;
+  }
+
+  // Neon grid on the ground: horizontal lines bunching toward the horizon, verticals to a vanishing point.
+  let grid = `<rect x="0" y="${horizon}" width="${W}" height="${H - horizon}" fill="${PAL.z}"/><rect x="0" y="${horizon}" width="${W}" height="${U}" fill="${PAL.x}"/>`;
+  for (const gy of [272, 284, 300, 324, 356, 396]) grid += `<rect x="0" y="${gy}" width="${W}" height="${U}" fill="${PAL.X}"/>`;
+  for (let xb = -1600; xb <= W + 1600; xb += 200) {
+    for (let y = horizon + 8; y < H; y += 8) {
+      const gx = Math.round((W / 2 + ((xb - W / 2) * (y - horizon)) / (H - horizon)) / U) * U;
+      if (gx >= 0 && gx < W) grid += `<rect x="${gx}" y="${y}" width="${U}" height="8" fill="${PAL.X}"/>`;
+    }
+  }
+
   const css = `
 .count{animation:count 10s steps(10,end) infinite}
 @keyframes count{to{transform:translateY(-800px)}}`;
-  const label = 'CONTINUE? ';
-  const labelX = W / 2 - textWidth(`${label}0`, s) / 2;
   const body = card(
     W,
     H,
-    `${sky(W, H, 11, { stars: 40, bands: [[PAL.n, 0.6], [PAL.N, 1]] })}
-${twoTone('THANKS FOR PLAYING!', W / 2 - textWidth('THANKS FOR PLAYING!', s) / 2, 56, s, PAL.y, PAL.a)}
+    `${sky(W, horizon, 11, { stars: 34, bands: [[PAL.z, 0.42], [PAL.Z, 0.68], [PAL.X, 0.9], [PAL.i, 1]] })}
+${sun}
+${grid}
+${twoTone('THANKS FOR PLAYING!', W / 2 - textWidth('THANKS FOR PLAYING!', s) / 2, 28, s, PAL.I, PAL.i, PAL.o)}
 ${text(label, labelX, lineY, s, PAL.w, { shadow: PAL.o })}
 <clipPath id="digit"><rect x="${digitX - 4}" y="${lineY - 4}" width="${textWidth('0', s) + 16}" height="${7 * s + 16}"/></clipPath>
 <g clip-path="url(#digit)"><g class="count">${digits}</g></g>
-${text('▶ AWER.MOV@GMAIL.COM', W / 2, 264, U, PAL.c, { anchor: 'middle' })}
-${text('KAVACHLOCK.TECH · BHOPAL > BANGALORE', W / 2, 304, U, PAL.g, { anchor: 'middle' })}
-<g class="blink">${text('INSERT COIN TO COLLABORATE', W / 2, 344, U, PAL.y, { anchor: 'middle' })}</g>`,
+${text('▶ AWER.MOV@GMAIL.COM', W / 2, 296, U, PAL.c, { anchor: 'middle', shadow: PAL.o })}
+${text('KAVACHLOCK.TECH · BHOPAL > BANGALORE', W / 2, 336, U, PAL.P, { anchor: 'middle', shadow: PAL.o })}
+<g class="blink">${text('INSERT COIN TO COLLABORATE', W / 2, 376, U, PAL.I, { anchor: 'middle', shadow: PAL.o })}</g>`,
+    { bg: PAL.z, border: PAL.x, frame: PAL.o },
   );
   return svgDoc({
     w: W,
     h: H,
     title: 'Thanks for playing',
-    desc: 'Thanks for playing! Continue? Countdown from 9. Email awer.mov@gmail.com. kavachlock.tech. Bhopal to Bangalore. Insert coin to collaborate.',
+    desc: 'Synthwave sunset end screen: thanks for playing! Continue? Countdown from 9. Email awer.mov@gmail.com. kavachlock.tech. Bhopal to Bangalore. Insert coin to collaborate.',
+    defs: ditherDefs([
+      [PAL.z, PAL.Z],
+      [PAL.Z, PAL.X],
+      [PAL.X, PAL.i],
+    ]),
     css,
     body,
   });

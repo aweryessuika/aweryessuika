@@ -18,15 +18,15 @@
 
 </defs>
 <rect width="284" height="64" fill="#0B0A1A"/>
-<rect x="0" y="60" width="284" height="4" fill="#8DD35F"/>
-<g class="up"><rect x="4" y="4" width="276" height="52" fill="#1F2550"/>
-<rect x="4" y="4" width="272" height="48" fill="#3A4590"/>
-<rect x="8" y="8" width="268" height="40" fill="#2A3270"/>
+<rect x="0" y="60" width="284" height="4" fill="#5F7234"/>
+<g class="up"><rect x="4" y="4" width="276" height="52" fill="#232B17"/>
+<rect x="4" y="4" width="272" height="48" fill="#5F7234"/>
+<rect x="8" y="8" width="268" height="40" fill="#3E4C24"/>
 <path fill="#8DD35F" d="M44 16h8v4h-8zM36 20h24v4h-24zM28 24h40v4h-40zM28 28h40v4h-40zM28 32h32v4h-32zM64 32h4v4h-4zM28 36h28v4h-28zM64 36h4v4h-4zM28 40h8v4h-8zM40 40h12v4h-12zM60 40h8v4h-8zM28 44h8v4h-8zM44 44h4v4h-4zM56 44h12v4h-12zM32 48h8v4h-8zM52 48h12v4h-12zM36 52h8v4h-8zM48 52h12v4h-12zM40 56h16v4h-16zM44 60h8v4h-8z"/><path fill="#F2EBDD" d="M60 32h4v4h-4zM56 36h8v4h-8zM36 40h4v4h-4zM52 40h8v4h-8zM36 44h8v4h-8zM48 44h8v4h-8zM40 48h12v4h-12zM44 52h4v4h-4z"/>
 <path fill="#F2EBDD" d="M88 14h4v4h-4zM104 14h4v4h-4zM88 18h4v4h-4zM100 18h4v4h-4zM88 22h4v4h-4zM96 22h4v4h-4zM88 26h8v4h-8zM88 30h4v4h-4zM96 30h4v4h-4zM88 34h4v4h-4zM100 34h4v4h-4zM88 38h4v4h-4zM104 38h4v4h-4zM116 14h12v4h-12zM112 18h4v4h-4zM128 18h4v4h-4zM112 22h4v4h-4zM128 22h4v4h-4zM112 26h20v4h-20zM112 30h4v4h-4zM128 30h4v4h-4zM112 34h4v4h-4zM128 34h4v4h-4zM112 38h4v4h-4zM128 38h4v4h-4zM136 14h4v4h-4zM152 14h4v4h-4zM136 18h4v4h-4zM152 18h4v4h-4zM136 22h4v4h-4zM152 22h4v4h-4zM136 26h4v4h-4zM152 26h4v4h-4zM136 30h4v4h-4zM152 30h4v4h-4zM140 34h4v4h-4zM148 34h4v4h-4zM144 38h4v4h-4zM164 14h12v4h-12zM160 18h4v4h-4zM176 18h4v4h-4zM160 22h4v4h-4zM176 22h4v4h-4zM160 26h20v4h-20zM160 30h4v4h-4zM176 30h4v4h-4zM160 34h4v4h-4zM176 34h4v4h-4zM160 38h4v4h-4zM176 38h4v4h-4zM188 14h12v4h-12zM184 18h4v4h-4zM200 18h4v4h-4zM184 22h4v4h-4zM184 26h4v4h-4zM184 30h4v4h-4zM184 34h4v4h-4zM200 34h4v4h-4zM188 38h12v4h-12zM208 14h4v4h-4zM224 14h4v4h-4zM208 18h4v4h-4zM224 18h4v4h-4zM208 22h4v4h-4zM224 22h4v4h-4zM208 26h20v4h-20zM208 30h4v4h-4zM224 30h4v4h-4zM208 34h4v4h-4zM224 34h4v4h-4zM208 38h4v4h-4zM224 38h4v4h-4z"/></g>
-<g class="dn"><rect x="4" y="8" width="276" height="52" fill="#3A4590"/>
-<rect x="4" y="8" width="272" height="48" fill="#1F2550"/>
-<rect x="8" y="12" width="268" height="40" fill="#2A3270"/>
+<g class="dn"><rect x="4" y="8" width="276" height="52" fill="#5F7234"/>
+<rect x="4" y="8" width="272" height="48" fill="#232B17"/>
+<rect x="8" y="12" width="268" height="40" fill="#3E4C24"/>
 <path fill="#8DD35F" d="M44 20h8v4h-8zM36 24h24v4h-24zM28 28h40v4h-40zM28 32h40v4h-40zM28 36h32v4h-32zM64 36h4v4h-4zM28 40h28v4h-28zM64 40h4v4h-4zM28 44h8v4h-8zM40 44h12v4h-12zM60 44h8v4h-8zM28 48h8v4h-8zM44 48h4v4h-4zM56 48h12v4h-12zM32 52h8v4h-8zM52 52h12v4h-12zM36 56h8v4h-8zM48 56h12v4h-12zM40 60h16v4h-16zM44 64h8v4h-8z"/><path fill="#F2EBDD" d="M60 36h4v4h-4zM56 40h8v4h-8zM36 44h4v4h-4zM52 44h8v4h-8zM36 48h8v4h-8zM48 48h8v4h-8zM40 52h12v4h-12zM44 56h4v4h-4z"/>
 <path fill="#F2EBDD" d="M88 18h4v4h-4zM104 18h4v4h-4zM88 22h4v4h-4zM100 22h4v4h-4zM88 26h4v4h-4zM96 26h4v4h-4zM88 30h8v4h-8zM88 34h4v4h-4zM96 34h4v4h-4zM88 38h4v4h-4zM100 38h4v4h-4zM88 42h4v4h-4zM104 42h4v4h-4zM116 18h12v4h-12zM112 22h4v4h-4zM128 22h4v4h-4zM112 26h4v4h-4zM128 26h4v4h-4zM112 30h20v4h-20zM112 34h4v4h-4zM128 34h4v4h-4zM112 38h4v4h-4zM128 38h4v4h-4zM112 42h4v4h-4zM128 42h4v4h-4zM136 18h4v4h-4zM152 18h4v4h-4zM136 22h4v4h-4zM152 22h4v4h-4zM136 26h4v4h-4zM152 26h4v4h-4zM136 30h4v4h-4zM152 30h4v4h-4zM136 34h4v4h-4zM152 34h4v4h-4zM140 38h4v4h-4zM148 38h4v4h-4zM144 42h4v4h-4zM164 18h12v4h-12zM160 22h4v4h-4zM176 22h4v4h-4zM160 26h4v4h-4zM176 26h4v4h-4zM160 30h20v4h-20zM160 34h4v4h-4zM176 34h4v4h-4zM160 38h4v4h-4zM176 38h4v4h-4zM160 42h4v4h-4zM176 42h4v4h-4zM188 18h12v4h-12zM184 22h4v4h-4zM200 22h4v4h-4zM184 26h4v4h-4zM184 30h4v4h-4zM184 34h4v4h-4zM184 38h4v4h-4zM200 38h4v4h-4zM188 42h12v4h-12zM208 18h4v4h-4zM224 18h4v4h-4zM208 22h4v4h-4zM224 22h4v4h-4zM208 26h4v4h-4zM224 26h4v4h-4zM208 30h20v4h-20zM208 34h4v4h-4zM224 34h4v4h-4zM208 38h4v4h-4zM224 38h4v4h-4zM208 42h4v4h-4zM224 42h4v4h-4z"/></g>
 </svg>
